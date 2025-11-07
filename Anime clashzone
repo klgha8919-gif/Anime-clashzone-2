@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AnimeClashZone</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Poppins, sans-serif;
+      background: radial-gradient(circle at top, #020617, #0a0a0a);
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    header { margin-top: 30px; text-align: center; }
+    h1 { color: #4cc9f0; font-size: 2.2rem; }
+    #home, #debate { width: 90%; max-width: 600px; margin-top: 20px; }
+    .debate-item {
+      background: #111827;
+      margin: 8px 0;
+      padding: 12px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: .2s;
+    }
+    .debate-item:hover { background: #1e293b; }
+    input, button {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 1rem;
+    }
+    input { flex: 1; outline: none; }
+    button { background: #3b82f6; color: #fff; cursor: pointer; }
+    button:hover { background: #2563eb; }
+    #newDebate, #commentBox {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+    }
+    #comments { margin-top: 20px; }
+    .comment {
+      background: #111827;
+      padding: 10px 14px;
+      border-radius: 10px;
+      margin: 8px 0;
+    }
+    .comment span {
+      font-weight: bold;
+      color: #4cc9f0;
+      margin-right: 6px;
+    }
+    #backBtn { margin-top: 10px; cursor: pointer; color: #4cc9f0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>AnimeClashZone</h1>
+    <p>Search, debate &amp; chat about your favourite anime characters!</p>
+  </header>
+
+  <!-- Home Section -->
+  <section id="home">
+    <div id="debateList"></div>
+    <div id="newDebate">
+      <input type="text" id="debateTitle" placeholder="Add new debate topic..." />
+      <button id="addDebate">Add</button>
+    </div>
+  </section>
+
+  <!-- Debate Section -->
+  <section id="debate" style="display:none;">
+    <div id="backBtn">← Back to debates</div>
+    <h2 id="debateTitleText"></h2>
+    <div id="comments"></div>
+    <div id="commentBox">
+      <input type="text" id="commentInput" placeholder="Type your comment..." />
+      <button id="sendBtn">Send</button>
+    </div>
+  </section>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+    import {
+      getFirestore, collection, addDoc, onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+    // 🔥 Replace with your Firebase config
+    const firebaseConfig = {
+      apiKey: "AIzaSyD_P87m2dMG-wutgv72dMqG7ig6qpId0VE",
+      authDomain: "anime-clash-2aa95.firebaseapp.com",
+      projectId: "anime-clash-2aa95",
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const home = document.getElementById("home");
+    const debateSec = document.getElementById("debate");
+    const debateList = document.getElementById("debateList");
+    const debateInput = document.getElementById("debateTitle");
+    const addBtn = document.getElementById("addDebate");
+    const backBtn = document.getElementById("backBtn");
+    const titleText = document.getElementById("debateTitleText");
+    const commentsDiv = document.getElementById("comments");
+    const commentInput = document.getElementById("commentInput");
+    const sendBtn = document.getElementById("sendBtn");
+
+    let currentDebateId = null;
+
+    // Load debates
+    function loadDebates() {
+      onSnapshot(collection(db, "debates"), (snapshot) => {
+        debateList.innerHTML = "";
+        snapshot.forEach((docSnap) => {
+          const d = docSnap.data();
+          const item = document.createElement("div");
+          item.className = "debate-item";
+          item.textContent = d.title;
+          item.onclick = () => openDebate(docSnap.id, d.title);
+          debateList.appendChild(item);
+        });
+      });
+    }
+
+    // Add new debate
+    addBtn.onclick = async () => {
+      const title = debateInput.value.trim();
+      if (title) {
+        await addDoc(collection(db, "debates"), { title });
+        debateInput.value = "";
+      }
+    };
+
+    // Open a debate
+    function openDebate(id, title) {
+      home.style.display = "none";
+      debateSec.style.display = "block";
+      titleText.textContent = title;
+      currentDebateId = id;
+      loadComments(id);
+    }
+
+    // Load comments in real-time
+    function loadComments(id) {
+      const commentsRef = collection(db, "debates", id, "comments");
+      onSnapshot(commentsRef, (snapshot) => {
+        commentsDiv.innerHTML = "";
+        snapshot.forEach((docSnap) => {
+          const c = docSnap.data();
+          const div = document.createElement("div");
+          div.className = "comment";
+          div.innerHTML = `<span>Anonymous:</span> ${c.text}`;
+          commentsDiv.appendChild(div);
+        });
+      });
+    }
+
+    // Add comment
+    sendBtn.onclick = async () => {
+      const text = commentInput.value.trim();
+      if (text && currentDebateId) {
+        const commentsRef = collection(db, "debates", currentDebateId, "comments");
+        await addDoc(commentsRef, { text, createdAt: Date.now() });
+        commentInput.value = "";
+      }
+    };
+
+    backBtn.onclick = () => {
+      debateSec.style.display = "none";
+      home.style.display = "block";
+    };
+
+    loadDebates();
+  </script>
+</body>
+</html>
